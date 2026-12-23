@@ -12,7 +12,32 @@ class OwnerPanelPage extends StatefulWidget {
 }
 
 class _OwnerPanelPageState extends State<OwnerPanelPage> {
-  late final Future<List<Lead>> _leads = LeadStore.load();
+  late Future<List<Lead>> _leads;
+  DateTimeRange _range = DateTimeRange(
+    start: DateTime.now().subtract(const Duration(days: 30)),
+    end: DateTime.now(),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _leads = LeadStore.load();
+  }
+
+  Future<void> _pickRange() async {
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime.now().subtract(const Duration(days: 365 * 5)),
+      lastDate: DateTime.now(),
+      initialDateRange: _range,
+    );
+    if (picked != null) {
+      setState(() {
+        _range = picked;
+        _leads = LeadStore.load();
+      });
+    }
+  }
 
   Widget _report(String title, List<Lead> leads, String Function(Lead) by) {
     final groups = <String, List<Lead>>{};
@@ -40,20 +65,76 @@ class _OwnerPanelPageState extends State<OwnerPanelPage> {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<Lead>>(
-      future: _leads,
-      builder: (context, snap) {
-        if (snap.hasError) {
-          return const Center(child: Text('Could not load reports.'));
-        }
-        if (!snap.hasData) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        return ListView(padding: const EdgeInsets.all(16), children: [
-          _report('By agent', snap.data!, (l) => l.assignedTo),
-          _report('By source', snap.data!, (l) => l.source),
-        ]);
-      },
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${_range.start.toLocal().toIso8601String().substring(0, 10)} '
+                  'to ${_range.end.toLocal().toIso8601String().substring(0, 10)}',
+                ),
+              ),
+              OutlinedButton(
+                onPressed: _pickRange,
+                child: const Text('Change date range'),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: FutureBuilder<List<Lead>>(
+            future: _leads,
+            builder: (context, snap) {
+              if (snap.hasError) {
+                return Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('Could not load reports.'),
+                      OutlinedButton(
+                        onPressed: () => setState(() => _leads = LeadStore.load()),
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                );
+              }
+              if (!snap.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              final start = DateTime(
+                _range.start.year,
+                _range.start.month,
+                _range.start.day,
+              );
+              final end = DateTime(
+                _range.end.year,
+                _range.end.month,
+                _range.end.day,
+                23,
+                59,
+                59,
+              );
+              final inRange = snap.data!
+                  .where((lead) =>
+                      !lead.createdAt.isBefore(start) &&
+                      !lead.createdAt.isAfter(end))
+                  .toList();
+              if (inRange.isEmpty) {
+                return const Center(child: Text('No reports for this date range'));
+              }
+              return ListView(padding: const EdgeInsets.all(16), children: [
+                _report('Funnel', inRange, (l) => l.status.label),
+                _report('By agent', inRange, (l) => l.assignedTo),
+                _report('By source', inRange, (l) => l.source),
+              ]);
+            },
+          ),
+        ),
+      ],
     );
   }
 }

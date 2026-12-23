@@ -13,8 +13,13 @@
 - Added Supabase-backed lead repository pagination and relationship mapping.
 - Leads now have loading, error/retry and empty states.
 - Phase 2 foundation validation: `flutter analyze` has no issues; `flutter test` passes; `flutter build web` succeeds.
+- Added CSV parser and tests, GitHub Actions validation workflow, Android placeholder app ID/name, and setup/release/backup README.
+- Added owner report date-range filtering for funnel, agent and source views.
+- Phase 3/4 partial validation: `flutter analyze` has no issues; `flutter test` passes; `flutter build web` succeeds.
 
 ## Not done / untested
+- Follow-up complete/reschedule UI, independent site-visit scheduling, reassignment/bulk history, booking/lost UI, CSV preview/export, and full reports conversions need additional implementation.
+- Responsive/accessibility pass and main-screen tests are partial/not complete.
 - One repository per data type/state approach and >400-line file splitting are only partially complete.
 - The full UI still contains shared-preferences/local-store flows and name-based legacy assignment in places.
 - Loading/empty/error/retry has not been applied consistently to every page.
