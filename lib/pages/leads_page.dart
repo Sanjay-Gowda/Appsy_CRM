@@ -25,6 +25,7 @@ import '../widgets/leads_action_bar.dart';
 import '../widgets/lead_card.dart';
 import '../models/agent.dart';
 import '../repositories/lead_repository.dart';
+import '../utils/lead_store.dart';
 
 class LeadsPage extends StatefulWidget {
   final UserRole role;
@@ -36,7 +37,6 @@ class LeadsPage extends StatefulWidget {
 }
 
 class _LeadsPageState extends State<LeadsPage> {
-  static const String _leadsStorageKey = 'appsy_leads_v1';
   static const String _prefsViewFilterKey = 'appsy_view_filter';
   static const String _prefsSortKey = 'appsy_sort_order';
 
@@ -140,9 +140,10 @@ class _LeadsPageState extends State<LeadsPage> {
           break;
       }
 
-      if (query.isNotEmpty) {
-        return lead.name.toLowerCase().contains(query) ||
-            lead.phone.contains(query);
+      if (query.isNotEmpty &&
+          !lead.name.toLowerCase().contains(query) &&
+          !lead.phone.contains(query)) {
+        return false;
       }
 
       if (selectedProject != null && selectedProject!.isNotEmpty) {
@@ -187,6 +188,12 @@ class _LeadsPageState extends State<LeadsPage> {
     );
 
     if (lead != null) {
+      if (leads.any((l) => l.phone == lead.phone)) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('A lead with this phone number already exists.')));
+        return;
+      }
       if (_remoteMode) {
         final created = await _leadRepository.createLead(lead);
         setState(() => leads.add(created));
@@ -243,10 +250,11 @@ class _LeadsPageState extends State<LeadsPage> {
     final hProjects = headers.indexWhere((h) => h == 'projects');
 
     int added = 0;
+    final firstNew = leads.length;
     int skipped = 0;
     final failures = <String>[];
     final existing = <String>{
-      ...leads.map((l) => '${l.name.toLowerCase()}::${l.phone}'),
+      ...leads.map((l) => l.phone),
     };
     final validAssignees = _agents
         .where((a) => a.role == 'executive')
@@ -268,7 +276,7 @@ class _LeadsPageState extends State<LeadsPage> {
         failures.add('Row ${i + 1}: missing name or invalid phone');
         continue;
       }
-      final dedupeKey = '${name.toLowerCase()}::$phone';
+      final dedupeKey = phone;
       if (existing.contains(dedupeKey)) {
         skipped++;
         failures.add('Row ${i + 1}: duplicate lead');
@@ -318,7 +326,17 @@ class _LeadsPageState extends State<LeadsPage> {
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     setState(() {});
-    await _saveLeads();
+    if (_remoteMode) {
+      for (var i = firstNew; i < leads.length; i++) {
+        try {
+          leads[i] = await _leadRepository.createLead(leads[i]);
+        } catch (_) {
+          failures.add('${leads[i].name}: not saved to server');
+        }
+      }
+    } else {
+      await _saveLeads();
+    }
     messenger.showSnackBar(
       SnackBar(content: Text('CSV import done. Added: $added, Skipped: $skipped')),
     );
@@ -605,26 +623,8 @@ class _LeadsPageState extends State<LeadsPage> {
   }
 
   Future<void> _loadLeads() async {
-    if (_remoteMode) {
-      final loaded = await _leadRepository.fetchLeads();
-      if (!mounted) return;
-      setState(() {
-        leads
-          ..clear()
-          ..addAll(loaded);
-      });
-      return;
-    }
-
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_leadsStorageKey);
-    if (raw == null || raw.isEmpty) return;
-
     try {
-      final decoded = jsonDecode(raw) as List<dynamic>;
-      final loaded = decoded
-          .map((e) => Lead.fromJson(Map<String, dynamic>.from(e as Map)))
-          .toList();
+      final loaded = await LeadStore.load();
       if (!mounted) return;
       setState(() {
         leads
@@ -632,15 +632,29 @@ class _LeadsPageState extends State<LeadsPage> {
           ..addAll(loaded);
       });
     } catch (_) {
-      // If parsing fails, ignore and keep empty.
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Could not load leads. Check your connection.')));
     }
   }
 
-  Future<void> _saveLeads() async {
-    if (_remoteMode) return;
-    final prefs = await SharedPreferences.getInstance();
-    final encoded = jsonEncode(leads.map((l) => l.toJson()).toList());
-    await prefs.setString(_leadsStorageKey, encoded);
+  Future<void> _saveLeads() => LeadStore.save(leads);
+
+  Future<void> _applyUpdate(Lead updated) async {
+    final i = leads.indexWhere((l) => l.id == updated.id);
+    if (i == -1) return;
+    setState(() => leads[i] = updated);
+    try {
+      if (_remoteMode) {
+        await _leadRepository.updateLead(updated);
+      } else {
+        await _saveLeads();
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Could not save. Check your connection and retry.')));
+    }
   }
 
   @override
@@ -1012,15 +1026,7 @@ class _LeadsPageState extends State<LeadsPage> {
                             MaterialPageRoute(
                               builder: (_) => LeadDetailPage(
                                 lead: lead,
-                                onLeadUpdated: (updatedLead) {
-                                  setState(() {
-                                    final index = leads.indexWhere(
-                                      (l) => l.id == updatedLead.id,
-                                    );
-                                    leads[index] = updatedLead;
-                                  });
-                                  _saveLeads();
-                                },
+                                onLeadUpdated: _applyUpdate,
                               ),
                             ),
                           );
@@ -1231,15 +1237,7 @@ class _LeadsPageState extends State<LeadsPage> {
                                     MaterialPageRoute(
                                       builder: (_) => LeadDetailPage(
                                         lead: lead,
-                                        onLeadUpdated: (updatedLead) {
-                                          setState(() {
-                                            final index = leads.indexWhere(
-                                              (l) => l.id == updatedLead.id,
-                                            );
-                                            leads[index] = updatedLead;
-                                          });
-                                          _saveLeads();
-                                        },
+                                        onLeadUpdated: _applyUpdate,
                                       ),
                                     ),
                                   );

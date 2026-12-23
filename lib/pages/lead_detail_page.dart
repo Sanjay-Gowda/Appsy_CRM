@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
+import '../utils/phone.dart';
 
 class LeadDetailPage extends StatefulWidget {
   final Lead lead;
@@ -233,8 +234,7 @@ class _LeadDetailPageState extends State<LeadDetailPage> {
     final label = choice['label'] ?? 'Template';
     final template = choice['body'] ?? _defaultWhatsAppMessage;
     final msg = template.replaceAll('{name}', _lead.name);
-    final digits = _lead.phone.replaceAll(RegExp(r'[^0-9]'), '');
-    final intl = digits.startsWith('91') ? digits : '91$digits';
+    final intl = internationalPhone(_lead.phone);
     final encoded = Uri.encodeComponent(msg);
     final uri = Uri.parse('https://wa.me/$intl?text=$encoded');
     await launchUrl(uri, mode: LaunchMode.externalApplication);

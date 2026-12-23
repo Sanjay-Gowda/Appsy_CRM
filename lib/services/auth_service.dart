@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import '../core/app_config.dart';
 import '../core/session_store.dart';
 import '../models/app_user.dart';
@@ -25,6 +26,12 @@ class AuthService {
 
     // Local fallback mode for development until backend is ready.
     final u = username.trim().toLowerCase();
+    // Demo accounts work in debug builds only.
+    if (!kDebugMode ||
+        password != '123456' ||
+        !const ['owner', 'manager', 'executive'].contains(u)) {
+      throw Exception('Wrong username or password.');
+    }
     final AppUser user;
     if (u == 'owner') {
       user = const AppUser(
