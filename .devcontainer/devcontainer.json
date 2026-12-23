@@ -1,0 +1,9 @@
+{
+  "name": "Appsy CRM",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "remoteEnv": {
+    "PATH": "${containerEnv:PATH}:/opt/flutter/bin"
+  },
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y curl git unzip xz-utils libglu1-mesa && if [ ! -x /opt/flutter/bin/flutter ]; then sudo mkdir -p /opt/flutter && curl -L https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.38.5-stable.tar.xz | sudo tar -xJ --strip-components=1 -C /opt/flutter; fi",
+  "forwardPorts": [3000]
+}

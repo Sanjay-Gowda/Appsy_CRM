@@ -752,7 +752,9 @@ class _LeadActions extends StatelessWidget {
               'TEL;TYPE=CELL:$digits',
               'END:VCARD',
             ].join('\n');
-            Share.share(vCard, subject: 'Lead Contact');
+            SharePlus.instance.share(
+              ShareParams(text: vCard, subject: 'Lead Contact'),
+            );
           },
           icon: const Icon(Icons.share, size: 18),
           label: const Text('Share'),

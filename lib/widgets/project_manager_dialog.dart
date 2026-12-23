@@ -18,6 +18,7 @@ Future<void> showProjectManagerDialog({
     role: role,
   );
 
+  if (!context.mounted) return;
   await showDialog<void>(
     context: context,
     builder: (_) => StatefulBuilder(

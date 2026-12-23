@@ -1,0 +1,18 @@
+# Appsy CRM production progress
+
+## Done
+- Installed Flutter 3.38.5 stable SDK in `/opt/flutter`.
+- Persisted Flutter installation instructions in `.devcontainer/devcontainer.json`.
+- Reviewed the full `lib/` source surface and baseline build.
+- Supabase schema/migrations and owner-only user-management Edge Function are present.
+- Added pgTAP RLS test coverage for owner, manager and executive lead visibility and delete policy.
+- Replaced demo/local login fallback with Supabase Auth email/password sign-in.
+- Added `--dart-define` Supabase configuration and a configuration-required screen.
+- Fixed all baseline analyzer notes.
+- Phase 1 validation: `flutter analyze` has no issues; `flutter test` passes; `flutter build web` succeeds.
+
+## Not done / untested
+- Supabase RLS tests require a running Supabase project/database and `supabase test db`; not executed locally.
+- Remaining UI local stores and name-based assignment flows are not yet fully migrated.
+- Architecture, sales features, release quality and CI work remain.
+- Supabase credentials and deployment/first-owner creation require manual credentials and steps.

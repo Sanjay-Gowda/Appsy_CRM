@@ -1,85 +1,62 @@
-import 'package:flutter/foundation.dart';
-import '../core/app_config.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/session_store.dart';
 import '../models/app_user.dart';
 import '../models/constants.dart';
-import 'api_client.dart';
 
 class AuthService {
-  final ApiClient _api = ApiClient();
-
   Future<AppUser> login({
     required String username,
     required String password,
   }) async {
-    // Remote mode
-    if (AppConfig.baseUrl.trim().isNotEmpty) {
-      final res = await _api.postJson('/auth/login', {
-        'username': username,
-        'password': password,
-      });
-      final user = AppUser.fromJson(res['user'] as Map<String, dynamic>)
-          .copyWithToken((res['token'] as String?) ?? '');
-      await SessionStore.save(user);
-      return user;
-    }
-
-    // Local fallback mode for development until backend is ready.
-    final u = username.trim().toLowerCase();
-    // Demo accounts work in debug builds only.
-    if (!kDebugMode ||
-        password != '123456' ||
-        !const ['owner', 'manager', 'executive'].contains(u)) {
-      throw Exception('Wrong username or password.');
-    }
-    final AppUser user;
-    if (u == 'owner') {
-      user = const AppUser(
-        id: 'owner-1',
-        name: 'Owner',
-        role: UserRole.owner,
-        teamId: 'team-a',
-        teamName: 'Team A',
-        token: 'local-owner-token',
-      );
-    } else if (u == 'manager') {
-      user = const AppUser(
-        id: 'manager-1',
-        name: 'Manager 1',
-        role: UserRole.manager,
-        teamId: 'team-a',
-        teamName: 'Team A',
-        token: 'local-manager-token',
-      );
-    } else {
-      user = const AppUser(
-        id: 'exec-1',
-        name: 'Executive 1',
-        role: UserRole.executive,
-        teamId: 'team-a',
-        teamName: 'Team A',
-        token: 'local-exec-token',
-      );
-    }
+    final response = await Supabase.instance.client.auth.signInWithPassword(
+      email: username.trim(),
+      password: password,
+    );
+    final authUser = response.user;
+    if (authUser == null) throw const AuthException('Sign in failed.');
+    final user = await fetchProfile(authUser.id);
     await SessionStore.save(user);
     return user;
   }
 
-  Future<void> logout() async {
-    await SessionStore.clear();
-  }
-}
-
-extension on AppUser {
-  AppUser copyWithToken(String token) {
+  Future<AppUser> fetchProfile(String userId) async {
+    final client = Supabase.instance.client;
+    final profile = await client
+        .from('profiles')
+        .select('id, full_name, role, team_id, active')
+        .eq('id', userId)
+        .single();
+    if (profile['active'] != true) {
+      throw const AuthException('This account has been deactivated.');
+    }
+    final role = UserRole.values.firstWhere(
+      (role) => role.name == profile['role'],
+      orElse: () => UserRole.executive,
+    );
+    final teamId = (profile['team_id'] as String?) ?? '';
+    String teamName = '';
+    if (teamId.isNotEmpty) {
+      final team = await client
+          .from('teams')
+          .select('name')
+          .eq('id', teamId)
+          .maybeSingle();
+      teamName = (team?['name'] as String?) ?? '';
+    }
+    final session = client.auth.currentSession;
     return AppUser(
-      id: id,
-      name: name,
+      id: userId,
+      name: (profile['full_name'] as String?) ?? '',
       role: role,
       teamId: teamId,
       teamName: teamName,
-      token: token,
+      token: session?.accessToken ?? '',
     );
+  }
+
+  Future<void> logout() async {
+    await Supabase.instance.client.auth.signOut();
+    await SessionStore.clear();
   }
 }
 

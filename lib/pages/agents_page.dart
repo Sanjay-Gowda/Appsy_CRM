@@ -54,6 +54,7 @@ class _AgentsPageState extends State<AgentsPage> {
     if (_teams.isEmpty) {
       await _loadTeams();
     }
+    if (!mounted) return;
     final managerTeams = _teams
         .where(
           (t) =>
