@@ -1,5 +1,5 @@
 // lib/app_shell.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'desktop_shell.dart';
 import 'mobile_shell.dart';
 

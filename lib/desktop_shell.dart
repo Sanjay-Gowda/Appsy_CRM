@@ -1,5 +1,5 @@
 import 'package:appsy_crm/models/constants.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'core/permissions.dart';
 import 'pages/leads_page.dart';
 import 'pages/booked_page.dart';

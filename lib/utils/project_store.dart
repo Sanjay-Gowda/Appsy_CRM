@@ -92,6 +92,6 @@ class ProjectStore {
     final base = name.trim().toLowerCase();
     final scopeKey = scope == ProjectScope.global ? 'global' : 'team';
     final managerKey = managerId ?? 'none';
-    return '${scopeKey}_$managerKey\_$base';
+    return '${scopeKey}_${managerKey}_$base';
   }
 }

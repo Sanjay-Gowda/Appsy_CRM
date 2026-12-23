@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../core/permissions.dart';
 import '../models/agent.dart';
 import '../models/constants.dart';
@@ -90,7 +90,7 @@ class _AgentsPageState extends State<AgentsPage> {
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
-                    value: role,
+                    initialValue: role,
                     decoration: const InputDecoration(
                       labelText: 'Role',
                       border: OutlineInputBorder(),
@@ -107,7 +107,7 @@ class _AgentsPageState extends State<AgentsPage> {
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
-                    value: selectedTeamId,
+                    initialValue: selectedTeamId,
                     decoration: const InputDecoration(
                       labelText: 'Team',
                       border: OutlineInputBorder(),
@@ -210,7 +210,7 @@ class _AgentsPageState extends State<AgentsPage> {
                 : isMobile
                     ? ListView.separated(
                         itemCount: _agents.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 8),
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
                         itemBuilder: (_, index) {
                           final a = _agents[index];
                           return Card(

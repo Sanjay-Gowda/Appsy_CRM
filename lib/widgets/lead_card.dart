@@ -1,5 +1,5 @@
 import 'package:appsy_crm/models/lead_status.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../models/lead.dart';
 
 class LeadCard extends StatelessWidget {

@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/lead.dart';
 import '../models/lead_status.dart';
@@ -105,7 +105,7 @@ class _BookedPageState extends State<BookedPage> {
                 : isMobile
                     ? ListView.separated(
                         itemCount: items.length,
-                        separatorBuilder: (_, __) =>
+                        separatorBuilder: (_, _) =>
                             const SizedBox(height: 12),
                         itemBuilder: (_, index) {
                           final lead = items[index];

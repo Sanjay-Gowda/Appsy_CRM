@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -560,7 +560,7 @@ class _LeadsPageState extends State<LeadsPage> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () {
-              final runDelete = () async {
+              Future<Null> runDelete() async {
                 if (_remoteMode) {
                   await _leadRepository.deleteLead(lead.id);
                 }
@@ -568,7 +568,7 @@ class _LeadsPageState extends State<LeadsPage> {
                 setState(() => leads.remove(lead));
                 if (!_remoteMode) _saveLeads();
                 if (context.mounted) Navigator.pop(context);
-              };
+              }
               runDelete();
             },
             child: const Text('Delete'),
@@ -1213,7 +1213,7 @@ class _LeadsPageState extends State<LeadsPage> {
                     child: isMobile
                         ? ListView.separated(
                             itemCount: filteredLeads.length,
-                            separatorBuilder: (_, __) =>
+                            separatorBuilder: (_, _) =>
                                 const SizedBox(height: 12),
                             itemBuilder: (_, index) {
                               final lead = filteredLeads[index];

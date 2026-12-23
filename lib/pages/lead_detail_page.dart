@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../models/lead.dart';
 import '../models/lead_status.dart';
 import '../dialogs/add_followup_dialog.dart';
@@ -252,7 +252,7 @@ class _LeadDetailPageState extends State<LeadDetailPage> {
           child: ListView.separated(
             shrinkWrap: true,
             itemCount: _waTemplates.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
+            separatorBuilder: (_, _) => const Divider(height: 1),
             itemBuilder: (context, index) {
               final t = _waTemplates[index];
               return ListTile(
@@ -817,7 +817,7 @@ class _NextFollowUpBanner extends StatelessWidget {
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: iconColor.withOpacity(0.3)),
+        border: Border.all(color: iconColor.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [

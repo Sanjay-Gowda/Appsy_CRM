@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../models/follow_up.dart';
 import '../models/lead_status.dart';
 import '../models/project.dart';
@@ -165,7 +165,7 @@ class _AddFollowUpDialogState extends State<AddFollowUpDialog> {
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<LeadStatus>(
-                value: safeStatus,
+                initialValue: safeStatus,
                 decoration: const InputDecoration(
                   labelText: 'Lead Status',
                   border: OutlineInputBorder(),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/lead.dart';
@@ -187,7 +187,7 @@ class _AddLeadDialogState extends State<AddLeadDialog> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
-              value: safeSource,
+              initialValue: safeSource,
               decoration: const InputDecoration(
                 labelText: 'Lead Source',
                 border: OutlineInputBorder(),
@@ -224,7 +224,7 @@ class _AddLeadDialogState extends State<AddLeadDialog> {
                     : null;
 
                 return DropdownButtonFormField<String>(
-                  value: safeAgent,
+                  initialValue: safeAgent,
                   decoration: const InputDecoration(
                     labelText: 'Assigned To (manager/executive)',
                     border: OutlineInputBorder(),
@@ -247,7 +247,7 @@ class _AddLeadDialogState extends State<AddLeadDialog> {
             const SizedBox(height: 12),
 
             DropdownButtonFormField<LeadStatus>(
-              value: safeStatus,
+              initialValue: safeStatus,
               decoration: const InputDecoration(
                 labelText: 'Status',
                 border: OutlineInputBorder(),
