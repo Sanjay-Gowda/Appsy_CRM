@@ -1,7 +1,5 @@
-import 'dart:convert';
-
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../utils/lead_store.dart';
 import '../models/lead.dart';
 import '../models/lead_status.dart';
 import '../utils/date_utils.dart';
@@ -18,7 +16,6 @@ class BookedPage extends StatefulWidget {
 }
 
 class _BookedPageState extends State<BookedPage> {
-  static const String _leadsStorageKey = 'appsy_leads_v1';
   final List<Lead> _leads = [];
   List<Agent> _agents = [];
 
@@ -30,14 +27,8 @@ class _BookedPageState extends State<BookedPage> {
   }
 
   Future<void> _loadLeads() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_leadsStorageKey);
-    if (raw == null || raw.isEmpty) return;
     try {
-      final decoded = jsonDecode(raw) as List<dynamic>;
-      final loaded = decoded
-          .map((e) => Lead.fromJson(Map<String, dynamic>.from(e as Map)))
-          .toList();
+      final loaded = await LeadStore.load();
       if (!mounted) return;
       setState(() {
         _leads
@@ -45,7 +36,9 @@ class _BookedPageState extends State<BookedPage> {
           ..addAll(loaded);
       });
     } catch (_) {
-      // ignore parse errors
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Could not load leads. Check your connection.')));
     }
   }
 
