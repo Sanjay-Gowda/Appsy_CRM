@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../core/app_config.dart';
 import '../core/permissions.dart';
 import '../models/lead.dart';
@@ -37,9 +36,6 @@ class LeadsPage extends StatefulWidget {
 }
 
 class _LeadsPageState extends State<LeadsPage> {
-  static const String _prefsViewFilterKey = 'appsy_view_filter';
-  static const String _prefsSortKey = 'appsy_sort_order';
-
   final List<Lead> leads = [];
   List<Agent> _agents = [];
   final LeadRepository _leadRepository = LeadRepository();
@@ -600,29 +596,11 @@ class _LeadsPageState extends State<LeadsPage> {
   }
 
   Future<void> _loadUiPrefs() async {
-    final prefs = await SharedPreferences.getInstance();
-
-    final viewRaw = prefs.getInt(_prefsViewFilterKey);
-    if (viewRaw != null &&
-        viewRaw >= 0 &&
-        viewRaw < LeadViewFilter.values.length) {
-      viewFilter = LeadViewFilter.values[viewRaw];
-    }
-
-    final sortRaw = prefs.getInt(_prefsSortKey);
-    if (sortRaw != null &&
-        sortRaw >= 0 &&
-        sortRaw < LeadSortOrder.values.length) {
-      sortOrder = LeadSortOrder.values[sortRaw];
-    }
-
-    if (mounted) setState(() {});
+    return;
   }
 
   Future<void> _saveUiPrefs() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_prefsViewFilterKey, viewFilter.index);
-    await prefs.setInt(_prefsSortKey, sortOrder.index);
+    return;
   }
 
   Future<void> _loadLeads() async {

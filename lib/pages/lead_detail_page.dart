@@ -7,8 +7,7 @@ import '../models/lead_activity.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'dart:convert';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../utils/phone.dart';
 
 class LeadDetailPage extends StatefulWidget {
@@ -29,8 +28,6 @@ class _LeadDetailPageState extends State<LeadDetailPage> {
   late Lead _lead;
   static const String _defaultWhatsAppMessage =
       'Hi {name}, thanks for your interest. Sharing details shortly.';
-  static const String _waTemplatesKey = 'appsy_wa_templates_v1';
-
   final List<Map<String, String>> _waTemplates = [
     {
       'label': 'Intro',
@@ -55,24 +52,19 @@ class _LeadDetailPageState extends State<LeadDetailPage> {
   }
 
   Future<void> _loadTemplates() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_waTemplatesKey);
-    if (raw == null || raw.isEmpty) return;
+    final client = Supabase.instance.client;
     try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! List) return;
-      final parsed = decoded
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .map((e) {
-            final label = (e['label'] ?? '').toString();
-            final body = (e['body'] ?? '').toString();
-            if (label.isEmpty || body.isEmpty) return null;
-            return {'label': label, 'body': body};
-          })
-          .whereType<Map<String, String>>()
+      final rows = await client
+          .from('message_templates')
+          .select('name, body')
+          .order('name');
+      final parsed = rows
+          .map((e) => {
+                'label': e['name'].toString(),
+                'body': e['body'].toString(),
+              })
+          .where((e) => e['label']!.isNotEmpty && e['body']!.isNotEmpty)
           .toList();
-
       if (parsed.isEmpty) return;
       if (!mounted) return;
       setState(() {
@@ -86,8 +78,28 @@ class _LeadDetailPageState extends State<LeadDetailPage> {
   }
 
   Future<void> _saveTemplates() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_waTemplatesKey, jsonEncode(_waTemplates));
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+    if (user == null) return;
+    final profile = await client
+        .from('profiles')
+        .select('company_id')
+        .eq('id', user.id)
+        .single();
+    await client.from('message_templates').delete().eq(
+          'company_id',
+          profile['company_id'],
+        );
+    await client.from('message_templates').insert(
+          _waTemplates
+              .map((template) => {
+                    'company_id': profile['company_id'],
+                    'name': template['label'],
+                    'body': template['body'],
+                    'created_by': user.id,
+                  })
+              .toList(),
+        );
   }
 
   Future<void> _addFollowUp() async {

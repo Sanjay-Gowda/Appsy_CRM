@@ -1,6 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'dart:convert';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../models/lead.dart';
 import '../models/lead_status.dart';
 import '../models/lead_activity.dart';
@@ -88,28 +86,7 @@ class _AddLeadDialogState extends State<AddLeadDialog> {
   }
 
   Future<void> _loadAssignedSuggestions() async {
-    const key = 'appsy_leads_v1';
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(key);
-    if (raw == null || raw.isEmpty) return;
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! List) return;
-      final names = decoded
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .map((e) => (e['assignedTo'] ?? '').toString().trim())
-          .where((v) => v.isNotEmpty)
-          .toSet();
-      if (!mounted) return;
-      setState(() {
-        _assignedSuggestions
-          ..clear()
-          ..addAll(names);
-      });
-    } catch (_) {
-      // keep fallback empty
-    }
+    return;
   }
 
   void _submit() {
