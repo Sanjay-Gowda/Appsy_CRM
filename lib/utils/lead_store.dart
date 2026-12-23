@@ -7,7 +7,8 @@ import '../repositories/lead_repository.dart';
 /// The one place leads are loaded and saved.
 class LeadStore {
   static const _key = 'appsy_leads_v1';
-  static bool get remote => AppConfig.baseUrl.trim().isNotEmpty;
+  static bool get remote =>
+      AppConfig.hasSupabaseConfig || AppConfig.baseUrl.trim().isNotEmpty;
 
   static Future<List<Lead>> load() async {
     if (remote) return LeadRepository().fetchLeads();

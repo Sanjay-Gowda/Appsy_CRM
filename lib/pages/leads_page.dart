@@ -43,6 +43,8 @@ class _LeadsPageState extends State<LeadsPage> {
   final List<Lead> leads = [];
   List<Agent> _agents = [];
   final LeadRepository _leadRepository = LeadRepository();
+  bool _loadingLeads = true;
+  String? _leadsError;
 
   // --- UI State ---
   LeadStatus? selectedStatus;
@@ -59,7 +61,8 @@ class _LeadsPageState extends State<LeadsPage> {
   bool get canDelete =>
       Permissions.canDeleteLeads(widget.role);
 
-  bool get _remoteMode => AppConfig.baseUrl.trim().isNotEmpty;
+  bool get _remoteMode =>
+      AppConfig.hasSupabaseConfig || AppConfig.baseUrl.trim().isNotEmpty;
 
   @override
   void initState() {
@@ -623,6 +626,12 @@ class _LeadsPageState extends State<LeadsPage> {
   }
 
   Future<void> _loadLeads() async {
+    if (mounted) {
+      setState(() {
+        _loadingLeads = true;
+        _leadsError = null;
+      });
+    }
     try {
       final loaded = await LeadStore.load();
       if (!mounted) return;
@@ -630,11 +639,14 @@ class _LeadsPageState extends State<LeadsPage> {
         leads
           ..clear()
           ..addAll(loaded);
+        _loadingLeads = false;
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Could not load leads. Check your connection.')));
+      setState(() {
+        _loadingLeads = false;
+        _leadsError = error.toString();
+      });
     }
   }
 
@@ -1216,41 +1228,62 @@ class _LeadsPageState extends State<LeadsPage> {
                   const Divider(),
 
                   Expanded(
-                    child: isMobile
-                        ? ListView.separated(
-                            itemCount: filteredLeads.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(height: 12),
-                            itemBuilder: (_, index) {
-                              final lead = filteredLeads[index];
-                              final overdue = hasOverdueFollowUp(lead);
-                              final pending = isPendingNoFollowUp(lead);
-                              final isNew = isNewToday(lead);
-                              return LeadCard(
-                                lead: lead,
-                                overdue: overdue,
-                                pending: pending,
-                                isNew: isNew,
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => LeadDetailPage(
-                                        lead: lead,
-                                        onLeadUpdated: _applyUpdate,
-                                      ),
+                    child: _loadingLeads
+                        ? const Center(child: CircularProgressIndicator())
+                        : _leadsError != null
+                            ? Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(_leadsError!),
+                                    const SizedBox(height: 8),
+                                    OutlinedButton(
+                                      onPressed: _loadLeads,
+                                      child: const Text('Retry'),
                                     ),
-                                  );
-                                },
-                                onEdit: () => _editLead(lead),
-                                onAddFollowUp: () => _addFollowUpFromList(lead),
-                                onDelete: canDelete
-                                    ? () => _deleteLead(lead)
-                                    : null,
-                              );
-                            },
-                          )
-                        : _buildLeadsTable(),
+                                  ],
+                                ),
+                              )
+                            : filteredLeads.isEmpty
+                                ? const Center(child: Text('No leads found'))
+                                : isMobile
+                                    ? ListView.separated(
+                                        itemCount: filteredLeads.length,
+                                        separatorBuilder: (_, _) =>
+                                            const SizedBox(height: 12),
+                                        itemBuilder: (_, index) {
+                                          final lead = filteredLeads[index];
+                                          final overdue =
+                                              hasOverdueFollowUp(lead);
+                                          final pending =
+                                              isPendingNoFollowUp(lead);
+                                          final isNew = isNewToday(lead);
+                                          return LeadCard(
+                                            lead: lead,
+                                            overdue: overdue,
+                                            pending: pending,
+                                            isNew: isNew,
+                                            onTap: () {
+                                              Navigator.push(
+                                                context,
+                                                MaterialPageRoute(
+                                                  builder: (_) => LeadDetailPage(
+                                                    lead: lead,
+                                                    onLeadUpdated: _applyUpdate,
+                                                  ),
+                                                ),
+                                              );
+                                            },
+                                            onEdit: () => _editLead(lead),
+                                            onAddFollowUp:
+                                                () => _addFollowUpFromList(lead),
+                                            onDelete: canDelete
+                                                ? () => _deleteLead(lead)
+                                                : null,
+                                          );
+                                        },
+                                      )
+                                    : _buildLeadsTable(),
                   ),
                 ],
               ),
