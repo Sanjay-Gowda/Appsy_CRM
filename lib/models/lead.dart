@@ -8,6 +8,8 @@ class Lead {
   final String phone;
   final String source;
   final String assignedTo;
+  final String assignedAgentId;
+  final String teamId;
   final LeadStatus status;
   final List<FollowUp> followUps;
   final List<LeadActivity> activities;
@@ -20,6 +22,8 @@ class Lead {
     required this.phone,
     this.source = '',
     this.assignedTo = '',
+    this.assignedAgentId = '',
+    this.teamId = '',
     required this.status,
     required this.followUps,
     this.activities = const [],
@@ -34,6 +38,8 @@ class Lead {
     String? phone,
     String? source,
     String? assignedTo,
+    String? assignedAgentId,
+    String? teamId,
     LeadStatus? status,
     List<FollowUp>? followUps,
     List<LeadActivity>? activities,
@@ -46,6 +52,8 @@ class Lead {
       phone: phone ?? this.phone,
       source: source ?? this.source,
       assignedTo: assignedTo ?? this.assignedTo,
+      assignedAgentId: assignedAgentId ?? this.assignedAgentId,
+      teamId: teamId ?? this.teamId,
       status: status ?? this.status,
       followUps: followUps ?? this.followUps,
       activities: activities ?? this.activities,
@@ -61,6 +69,8 @@ class Lead {
       'phone': phone,
       'source': source,
       'assignedTo': assignedTo,
+      'assignedAgentId': assignedAgentId,
+      'teamId': teamId,
       'status': status.name,
       'followUps': followUps.map((f) => f.toJson()).toList(),
       'activities': activities.map((a) => a.toJson()).toList(),
@@ -113,6 +123,8 @@ class Lead {
       phone: json['phone'] as String,
       source: (json['source'] as String?) ?? '',
       assignedTo: (json['assignedTo'] as String?) ?? '',
+      assignedAgentId: (json['assignedAgentId'] as String?) ?? '',
+      teamId: (json['teamId'] as String?) ?? '',
       status: statusValue,
       followUps: followUpsList,
       activities: activitiesList,

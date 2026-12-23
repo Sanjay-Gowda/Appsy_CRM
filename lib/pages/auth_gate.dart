@@ -5,6 +5,8 @@ import '../core/session_store.dart';
 import '../models/constants.dart';
 import '../services/auth_service.dart';
 import 'login_page.dart';
+import 'set_password_page.dart';
+import 'dart:async';
 
 class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
@@ -17,12 +19,25 @@ class _AuthGateState extends State<AuthGate> {
   late final Stream<AuthState> _authEvents;
   bool _loadingProfile = false;
   String? _profileError;
+  bool _settingPassword = false;
+  late final StreamSubscription<AuthState> _authSubscription;
 
   @override
   void initState() {
     super.initState();
     _authEvents = Supabase.instance.client.auth.onAuthStateChange;
+    _authSubscription = _authEvents.listen((state) {
+      if (state.event == AuthChangeEvent.passwordRecovery && mounted) {
+        setState(() => _settingPassword = true);
+      }
+    });
     _loadCurrentSession();
+  }
+
+  @override
+  void dispose() {
+    _authSubscription.cancel();
+    super.dispose();
   }
 
   Future<void> _loadCurrentSession() async {
@@ -60,8 +75,17 @@ class _AuthGateState extends State<AuthGate> {
     return StreamBuilder<AuthState>(
       stream: _authEvents,
       builder: (context, snapshot) {
-        final session = snapshot.data?.session ??
+        final session =
+            snapshot.data?.session ??
             Supabase.instance.client.auth.currentSession;
+        if (_settingPassword ||
+            snapshot.data?.event == AuthChangeEvent.passwordRecovery) {
+          return SetPasswordPage(
+            onComplete: () {
+              if (mounted) setState(() => _settingPassword = false);
+            },
+          );
+        }
         if (session == null) return const LoginPage();
         if (_loadingProfile) {
           return const Scaffold(
@@ -69,9 +93,7 @@ class _AuthGateState extends State<AuthGate> {
           );
         }
         if (_profileError != null) {
-          return Scaffold(
-            body: Center(child: Text(_profileError!)),
-          );
+          return Scaffold(body: Center(child: Text(_profileError!)));
         }
         final user = SessionStore.currentUser.value;
         if (user == null) {
@@ -85,4 +107,3 @@ class _AuthGateState extends State<AuthGate> {
     );
   }
 }
-

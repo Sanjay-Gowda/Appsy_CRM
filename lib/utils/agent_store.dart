@@ -28,10 +28,36 @@ class AgentStore {
 
   static Future<void> saveAll(List<Agent> agents) async {}
 
-  static Future<List<Agent>> addAgent(Agent agent) async {
-    throw UnsupportedError(
-      'Creating users requires an email and the owner manage-users workflow.',
+  static Future<void> inviteAgent({
+    required String email,
+    required String name,
+    required String role,
+    required String teamId,
+  }) async {
+    final response = await _client.functions.invoke(
+      'manage-users',
+      body: {
+        'action': 'invite',
+        'email': email.trim(),
+        'full_name': name.trim(),
+        'role': role,
+        'team_id': teamId,
+      },
     );
+    if (response.status >= 400) {
+      final data = response.data;
+      final message = data is Map
+          ? data['error']?.toString()
+          : data?.toString();
+      throw Exception(
+        message?.isNotEmpty == true
+            ? message
+            : 'Invitation failed (${response.status}).',
+      );
+    }
+    if (response.data is Map && (response.data as Map)['error'] != null) {
+      throw Exception((response.data as Map)['error'].toString());
+    }
   }
 
   static Future<List<Agent>> loadForUser({
@@ -45,8 +71,9 @@ class AgentStore {
     if (role == UserRole.manager) {
       final byId = (teamId ?? '').trim();
       if (byId.isNotEmpty) {
-        final matched =
-            all.where((a) => _norm(a.teamId) == _norm(byId)).toList();
+        final matched = all
+            .where((a) => _norm(a.teamId) == _norm(byId))
+            .toList();
         if (matched.isNotEmpty) return matched;
       }
       final teamKey = _norm(team);

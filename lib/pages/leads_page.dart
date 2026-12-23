@@ -54,8 +54,7 @@ class _LeadsPageState extends State<LeadsPage> {
   final TextEditingController searchController = TextEditingController();
   String searchQuery = '';
 
-  bool get canDelete =>
-      Permissions.canDeleteLeads(widget.role);
+  bool get canDelete => Permissions.canDeleteLeads(widget.role);
 
   bool get _remoteMode =>
       AppConfig.hasSupabaseConfig || AppConfig.baseUrl.trim().isNotEmpty;
@@ -89,12 +88,13 @@ class _LeadsPageState extends State<LeadsPage> {
     setState(() => _agents = list);
   }
 
-  List<String> get _allProjects => availableProjects
-      .map((p) => p.name.trim())
-      .where((p) => p.isNotEmpty)
-      .toSet()
-      .toList()
-    ..sort();
+  List<String> get _allProjects =>
+      availableProjects
+          .map((p) => p.name.trim())
+          .where((p) => p.isNotEmpty)
+          .toSet()
+          .toList()
+        ..sort();
 
   List<Lead> get _visibleLeads {
     return filterLeadsForUser(
@@ -189,13 +189,21 @@ class _LeadsPageState extends State<LeadsPage> {
     if (lead != null) {
       if (leads.any((l) => l.phone == lead.phone)) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('A lead with this phone number already exists.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('A lead with this phone number already exists.'),
+          ),
+        );
         return;
       }
       if (_remoteMode) {
-        final created = await _leadRepository.createLead(lead);
-        setState(() => leads.add(created));
+        try {
+          final created = await _leadRepository.createLead(lead);
+          if (!mounted) return;
+          setState(() => leads.add(created));
+        } catch (error) {
+          _showSaveError('Could not create lead', error);
+        }
       } else {
         setState(() => leads.add(lead));
         _saveLeads();
@@ -228,15 +236,17 @@ class _LeadsPageState extends State<LeadsPage> {
         .toList();
     if (lines.isEmpty) return;
 
-    final headers = _splitCsvLine(lines.first)
-        .map((e) => e.trim().toLowerCase())
-        .toList();
+    final headers = _splitCsvLine(
+      lines.first,
+    ).map((e) => e.trim().toLowerCase()).toList();
     final hName = headers.indexWhere((h) => h == 'name');
     final hPhone = headers.indexWhere((h) => h == 'phone');
     if (hName == -1 || hPhone == -1) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('CSV must include name and phone columns.')),
+        const SnackBar(
+          content: Text('CSV must include name and phone columns.'),
+        ),
       );
       return;
     }
@@ -252,9 +262,7 @@ class _LeadsPageState extends State<LeadsPage> {
     final firstNew = leads.length;
     int skipped = 0;
     final failures = <String>[];
-    final existing = <String>{
-      ...leads.map((l) => l.phone),
-    };
+    final existing = <String>{...leads.map((l) => l.phone)};
     final validAssignees = _agents
         .where((a) => a.role == 'executive')
         .map((a) => a.name.trim().toLowerCase())
@@ -285,17 +293,19 @@ class _LeadsPageState extends State<LeadsPage> {
       final source = _cell(cols, hSource, fallback: 'Website');
       final assignedTo = _cell(cols, hAssigned);
       final normalizedAssigned = assignedTo.trim().toLowerCase();
-      if (assignedTo.isNotEmpty && !validAssignees.contains(normalizedAssigned)) {
+      if (assignedTo.isNotEmpty &&
+          !validAssignees.contains(normalizedAssigned)) {
         skipped++;
-        failures.add('Row ${i + 1}: assigned executive not in your visible team');
+        failures.add(
+          'Row ${i + 1}: assigned executive not in your visible team',
+        );
         continue;
       }
       final status = _parseStatus(_cell(cols, hStatus));
-      final projects = _cell(cols, hProjects)
-          .split('|')
-          .map((e) => e.trim())
-          .where((e) => e.isNotEmpty)
-          .toList();
+      final projects = _cell(
+        cols,
+        hProjects,
+      ).split('|').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
       final now = DateTime.now();
       leads.add(
         Lead(
@@ -337,7 +347,9 @@ class _LeadsPageState extends State<LeadsPage> {
       await _saveLeads();
     }
     messenger.showSnackBar(
-      SnackBar(content: Text('CSV import done. Added: $added, Skipped: $skipped')),
+      SnackBar(
+        content: Text('CSV import done. Added: $added, Skipped: $skipped'),
+      ),
     );
     if (failures.isNotEmpty && mounted) {
       await _showImportReport(failures);
@@ -383,7 +395,8 @@ class _LeadsPageState extends State<LeadsPage> {
   }
 
   Future<void> _downloadCsvTemplate() async {
-    const template = 'name,phone,source,assigned,status,projects\n'
+    const template =
+        'name,phone,source,assigned,status,projects\n'
         'Rahul,9876543210,99acres,Arjun,follow up,GreenVille|SkyHeights\n'
         'Meena,+91 9123456789,Facebook,,new,\n';
     final messenger = ScaffoldMessenger.of(context);
@@ -392,10 +405,7 @@ class _LeadsPageState extends State<LeadsPage> {
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('CSV Template'),
-        content: const SizedBox(
-          width: 560,
-          child: SelectableText(template),
-        ),
+        content: const SizedBox(width: 560, child: SelectableText(template)),
         actions: [
           TextButton(
             onPressed: () async {
@@ -416,10 +426,7 @@ class _LeadsPageState extends State<LeadsPage> {
                 name: 'appsy_leads_template.csv',
               );
               await SharePlus.instance.share(
-                ShareParams(
-                  files: [xFile],
-                  text: 'Appsy CRM CSV template',
-                ),
+                ShareParams(files: [xFile], text: 'Appsy CRM CSV template'),
               );
             },
             child: const Text('Download'),
@@ -484,11 +491,16 @@ class _LeadsPageState extends State<LeadsPage> {
 
     if (updated != null) {
       if (_remoteMode) {
-        final saved = await _leadRepository.updateLead(updated);
-        setState(() {
-          final index = leads.indexWhere((l) => l.id == lead.id);
-          leads[index] = saved;
-        });
+        try {
+          final saved = await _leadRepository.updateLead(updated);
+          if (!mounted) return;
+          setState(() {
+            final index = leads.indexWhere((l) => l.id == lead.id);
+            leads[index] = saved;
+          });
+        } catch (error) {
+          _showSaveError('Could not update lead', error);
+        }
       } else {
         setState(() {
           final index = leads.indexWhere((l) => l.id == lead.id);
@@ -545,11 +557,15 @@ class _LeadsPageState extends State<LeadsPage> {
       }
     });
     if (_remoteMode) {
-      final index = leads.indexWhere((l) => l.id == lead.id);
-      if (index != -1) {
-        final saved = await _leadRepository.updateLead(leads[index]);
-        if (!mounted) return;
-        setState(() => leads[index] = saved);
+      try {
+        final index = leads.indexWhere((l) => l.id == lead.id);
+        if (index != -1) {
+          final saved = await _leadRepository.updateLead(leads[index]);
+          if (!mounted) return;
+          setState(() => leads[index] = saved);
+        }
+      } catch (error) {
+        _showSaveError('Could not save follow-up', error);
       }
     } else {
       _saveLeads();
@@ -586,6 +602,7 @@ class _LeadsPageState extends State<LeadsPage> {
                 if (!_remoteMode) _saveLeads();
                 if (context.mounted) Navigator.pop(context);
               }
+
               runDelete();
             },
             child: const Text('Delete'),
@@ -640,11 +657,19 @@ class _LeadsPageState extends State<LeadsPage> {
       } else {
         await _saveLeads();
       }
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Could not save. Check your connection and retry.')));
+    } catch (error) {
+      _showSaveError('Could not save lead', error);
     }
+  }
+
+  void _showSaveError(String action, Object error) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('$action: $error'),
+        duration: const Duration(seconds: 8),
+      ),
+    );
   }
 
   @override
@@ -795,8 +820,7 @@ class _LeadsPageState extends State<LeadsPage> {
   Widget _buildAssignedFilterControl() {
     final names = <String>{
       ..._agents.map((a) => a.name).where((s) => s.trim().isNotEmpty),
-    }.toList()
-      ..sort();
+    }.toList()..sort();
     if (names.isEmpty) {
       names.addAll(
         _visibleLeads
@@ -836,10 +860,7 @@ class _LeadsPageState extends State<LeadsPage> {
         items: [
           const DropdownMenuItem(value: null, child: Text('All Status')),
           ...LeadStatus.values.map(
-            (s) => DropdownMenuItem(
-              value: s,
-              child: Text(s.label),
-            ),
+            (s) => DropdownMenuItem(value: s, child: Text(s.label)),
           ),
         ],
         onChanged: (v) => setState(() => selectedStatus = v),
@@ -850,8 +871,7 @@ class _LeadsPageState extends State<LeadsPage> {
   Widget _buildMobileSourceFilterControl() {
     final sources = <String>{
       ..._visibleLeads.map((l) => l.source).where((s) => s.trim().isNotEmpty),
-    }.toList()
-      ..sort();
+    }.toList()..sort();
     final safeValue =
         (selectedSource != null && sources.contains(selectedSource))
         ? selectedSource
@@ -929,8 +949,7 @@ class _LeadsPageState extends State<LeadsPage> {
   Widget _buildLeadsTable() {
     final sources = <String>{
       ..._visibleLeads.map((l) => l.source).where((s) => s.trim().isNotEmpty),
-    }.toList()
-      ..sort();
+    }.toList()..sort();
 
     final projects = _allProjects;
     final safeStatus = LeadStatus.values.contains(selectedStatus)
@@ -963,7 +982,9 @@ class _LeadsPageState extends State<LeadsPage> {
                   value: safeSource,
                   items: [
                     const DropdownMenuItem(value: null, child: Text('All')),
-                    ...sources.map((s) => DropdownMenuItem(value: s, child: Text(s))),
+                    ...sources.map(
+                      (s) => DropdownMenuItem(value: s, child: Text(s)),
+                    ),
                   ],
                   onChanged: (v) => setState(() => selectedSource = v),
                 ),
@@ -976,7 +997,9 @@ class _LeadsPageState extends State<LeadsPage> {
                   value: safeProject,
                   items: [
                     const DropdownMenuItem(value: null, child: Text('All')),
-                    ...projects.map((p) => DropdownMenuItem(value: p, child: Text(p))),
+                    ...projects.map(
+                      (p) => DropdownMenuItem(value: p, child: Text(p)),
+                    ),
                   ],
                   onChanged: (v) => setState(() => selectedProject = v),
                 ),
@@ -1088,7 +1111,9 @@ class _LeadsPageState extends State<LeadsPage> {
                 ),
                 DataCell(Text(lead.phone)),
                 DataCell(Text(lead.source)),
-                DataCell(Text(lead.projects.isEmpty ? '-' : lead.projects.join(', '))),
+                DataCell(
+                  Text(lead.projects.isEmpty ? '-' : lead.projects.join(', ')),
+                ),
                 DataCell(Text(lead.assignedTo.isEmpty ? '-' : lead.assignedTo)),
                 DataCell(Text(lead.status.label)),
                 DataCell(
@@ -1162,25 +1187,25 @@ class _LeadsPageState extends State<LeadsPage> {
                         alignment: isMobile
                             ? Alignment.centerLeft
                             : Alignment.centerRight,
-                    child: Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      children: [
-                        if (isMobile) _buildSortControl(),
-                        if (isMobile) ...[
-                          SizedBox(
-                            width: isMobile ? 160 : 220,
-                            child: _buildMobileStatusFilterControl(),
-                          ),
-                          SizedBox(
-                            width: isMobile ? 160 : 220,
-                            child: _buildMobileSourceFilterControl(),
-                          ),
-                        ] else ...[
-                          _buildAssignedFilterControl(),
-                        ],
-                      ],
-                    ),
+                        child: Wrap(
+                          spacing: 12,
+                          runSpacing: 12,
+                          children: [
+                            if (isMobile) _buildSortControl(),
+                            if (isMobile) ...[
+                              SizedBox(
+                                width: isMobile ? 160 : 220,
+                                child: _buildMobileStatusFilterControl(),
+                              ),
+                              SizedBox(
+                                width: isMobile ? 160 : 220,
+                                child: _buildMobileSourceFilterControl(),
+                              ),
+                            ] else ...[
+                              _buildAssignedFilterControl(),
+                            ],
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 8),
                       Container(
@@ -1209,59 +1234,56 @@ class _LeadsPageState extends State<LeadsPage> {
                     child: _loadingLeads
                         ? const Center(child: CircularProgressIndicator())
                         : _leadsError != null
-                            ? Center(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(_leadsError!),
-                                    const SizedBox(height: 8),
-                                    OutlinedButton(
-                                      onPressed: _loadLeads,
-                                      child: const Text('Retry'),
-                                    ),
-                                  ],
+                        ? Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(_leadsError!),
+                                const SizedBox(height: 8),
+                                OutlinedButton(
+                                  onPressed: _loadLeads,
+                                  child: const Text('Retry'),
                                 ),
-                              )
-                            : filteredLeads.isEmpty
-                                ? const Center(child: Text('No leads found'))
-                                : isMobile
-                                    ? ListView.separated(
-                                        itemCount: filteredLeads.length,
-                                        separatorBuilder: (_, _) =>
-                                            const SizedBox(height: 12),
-                                        itemBuilder: (_, index) {
-                                          final lead = filteredLeads[index];
-                                          final overdue =
-                                              hasOverdueFollowUp(lead);
-                                          final pending =
-                                              isPendingNoFollowUp(lead);
-                                          final isNew = isNewToday(lead);
-                                          return LeadCard(
-                                            lead: lead,
-                                            overdue: overdue,
-                                            pending: pending,
-                                            isNew: isNew,
-                                            onTap: () {
-                                              Navigator.push(
-                                                context,
-                                                MaterialPageRoute(
-                                                  builder: (_) => LeadDetailPage(
-                                                    lead: lead,
-                                                    onLeadUpdated: _applyUpdate,
-                                                  ),
-                                                ),
-                                              );
-                                            },
-                                            onEdit: () => _editLead(lead),
-                                            onAddFollowUp:
-                                                () => _addFollowUpFromList(lead),
-                                            onDelete: canDelete
-                                                ? () => _deleteLead(lead)
-                                                : null,
-                                          );
-                                        },
-                                      )
-                                    : _buildLeadsTable(),
+                              ],
+                            ),
+                          )
+                        : filteredLeads.isEmpty
+                        ? const Center(child: Text('No leads found'))
+                        : isMobile
+                        ? ListView.separated(
+                            itemCount: filteredLeads.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 12),
+                            itemBuilder: (_, index) {
+                              final lead = filteredLeads[index];
+                              final overdue = hasOverdueFollowUp(lead);
+                              final pending = isPendingNoFollowUp(lead);
+                              final isNew = isNewToday(lead);
+                              return LeadCard(
+                                lead: lead,
+                                overdue: overdue,
+                                pending: pending,
+                                isNew: isNew,
+                                onTap: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => LeadDetailPage(
+                                        lead: lead,
+                                        onLeadUpdated: _applyUpdate,
+                                      ),
+                                    ),
+                                  );
+                                },
+                                onEdit: () => _editLead(lead),
+                                onAddFollowUp: () => _addFollowUpFromList(lead),
+                                onDelete: canDelete
+                                    ? () => _deleteLead(lead)
+                                    : null,
+                              );
+                            },
+                          )
+                        : _buildLeadsTable(),
                   ),
                 ],
               ),

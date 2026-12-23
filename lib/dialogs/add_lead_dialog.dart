@@ -27,8 +27,9 @@ class _AddLeadDialogState extends State<AddLeadDialog> {
   late LeadStatus selectedStatus;
   String selectedSource = 'Website';
   String? selectedAgent;
+  String? selectedAgentId;
+  String? selectedTeamId;
   List<Agent> agents = [];
-  final Set<String> _assignedSuggestions = {};
   final List<String> sourceOptions = [
     'Website',
     'Facebook',
@@ -41,25 +42,35 @@ class _AddLeadDialogState extends State<AddLeadDialog> {
   List<Project> availableProjects = [];
   List<String> selectedProjects = [];
   bool get _canManageProjects =>
-      CurrentUser.role == UserRole.owner || CurrentUser.role == UserRole.manager;
+      CurrentUser.role == UserRole.owner ||
+      CurrentUser.role == UserRole.manager;
 
   @override
   void initState() {
     super.initState();
     nameController = TextEditingController(text: widget.lead?.name ?? '');
     phoneController = TextEditingController(text: widget.lead?.phone ?? '');
-    assignedController =
-        TextEditingController(text: widget.lead?.assignedTo ?? '');
+    assignedController = TextEditingController(
+      text: widget.lead?.assignedTo ?? '',
+    );
     selectedStatus = widget.lead?.status ?? LeadStatus.newLead;
     selectedSource = widget.lead?.source ?? 'Website';
-    final initialAssigned = widget.lead?.assignedTo.trim() ?? '';
-    selectedAgent = initialAssigned.isEmpty ? null : initialAssigned;
+    selectedAgentId = widget.lead?.assignedAgentId.isEmpty == true
+        ? null
+        : widget.lead?.assignedAgentId;
+    selectedTeamId = widget.lead?.teamId.isEmpty == true
+        ? null
+        : widget.lead?.teamId;
+    selectedAgent = widget.lead?.assignedTo.trim().isEmpty == true
+        ? null
+        : widget.lead?.assignedTo;
     selectedProjects = [...(widget.lead?.projects ?? [])];
     _loadProjects();
     _loadAgents();
-    _loadAssignedSuggestions();
-    if (CurrentUser.role == UserRole.executive && selectedAgent == null) {
+    if (CurrentUser.role == UserRole.executive && selectedAgentId == null) {
+      selectedAgentId = CurrentUser.id;
       selectedAgent = CurrentUser.name;
+      selectedTeamId = CurrentUser.teamId;
     }
   }
 
@@ -83,10 +94,18 @@ class _AddLeadDialogState extends State<AddLeadDialog> {
           );
     if (!mounted) return;
     setState(() => agents = list);
-  }
-
-  Future<void> _loadAssignedSuggestions() async {
-    return;
+    if (selectedAgentId == null) return;
+    for (final agent in agents) {
+      if (agent.id == selectedAgentId) {
+        if (mounted) {
+          setState(() {
+            selectedAgent = agent.name;
+            selectedTeamId = agent.teamId;
+          });
+        }
+        break;
+      }
+    }
   }
 
   void _submit() {
@@ -111,6 +130,8 @@ class _AddLeadDialogState extends State<AddLeadDialog> {
         phone: phoneController.text.trim(),
         source: selectedSource,
         assignedTo: selectedAgent ?? assignedController.text.trim(),
+        assignedAgentId: selectedAgentId ?? '',
+        teamId: selectedTeamId ?? '',
         status: selectedStatus,
         followUps: widget.lead?.followUps ?? [],
         activities: activities,
@@ -179,25 +200,14 @@ class _AddLeadDialogState extends State<AddLeadDialog> {
             const SizedBox(height: 12),
             Builder(
               builder: (_) {
-                final executiveNames = agents
-                    .where((a) {
-                      final role = a.role.trim().toLowerCase();
-                      return role == 'executive' || role == 'manager';
-                    })
-                    .map((a) => a.name.trim())
-                    .where((name) => name.isNotEmpty)
-                    .toSet()
-                    .toList();
-                executiveNames.addAll(_assignedSuggestions);
-                executiveNames.sort();
-                if (selectedAgent != null &&
-                    selectedAgent!.isNotEmpty &&
-                    !executiveNames.contains(selectedAgent)) {
-                  executiveNames.insert(0, selectedAgent!);
-                }
-                final safeAgent = selectedAgent != null &&
-                        executiveNames.contains(selectedAgent)
-                    ? selectedAgent
+                final selectableAgents = agents.where((a) {
+                  final role = a.role.trim().toLowerCase();
+                  return role == 'executive' || role == 'manager';
+                }).toList();
+                final safeAgent =
+                    selectedAgentId != null &&
+                        selectableAgents.any((a) => a.id == selectedAgentId)
+                    ? selectedAgentId
                     : null;
 
                 return DropdownButtonFormField<String>(
@@ -208,14 +218,30 @@ class _AddLeadDialogState extends State<AddLeadDialog> {
                     helperText: 'If empty, add team members in Agents tab.',
                   ),
                   items: [
-                    const DropdownMenuItem(value: null, child: Text('Unassigned')),
-                    ...executiveNames.map(
-                      (name) => DropdownMenuItem(value: name, child: Text(name)),
+                    const DropdownMenuItem(
+                      value: null,
+                      child: Text('Unassigned'),
+                    ),
+                    ...selectableAgents.map(
+                      (agent) => DropdownMenuItem(
+                        value: agent.id,
+                        child: Text(agent.name),
+                      ),
                     ),
                   ],
                   onChanged: CurrentUser.role == UserRole.executive
                       ? null
-                      : (v) => setState(() => selectedAgent = v),
+                      : (v) {
+                          final matches = selectableAgents
+                              .where((a) => a.id == v)
+                              .toList();
+                          final agent = matches.isEmpty ? null : matches.first;
+                          setState(() {
+                            selectedAgentId = v;
+                            selectedAgent = agent?.name;
+                            selectedTeamId = agent?.teamId;
+                          });
+                        },
                 );
               },
             ),

@@ -16,9 +16,9 @@ class AgentsPage extends StatefulWidget {
 class _AgentsPageState extends State<AgentsPage> {
   final List<Agent> _agents = [];
   List<Team> _teams = [];
+  String? _inviteError;
 
-  bool get canManage =>
-      Permissions.canManageAgents(CurrentUser.role);
+  bool get canManage => Permissions.canManageAgents(CurrentUser.role);
 
   @override
   void initState() {
@@ -48,8 +48,10 @@ class _AgentsPageState extends State<AgentsPage> {
 
   Future<void> _addAgent() async {
     if (!canManage) return;
+    setState(() => _inviteError = null);
 
     final nameController = TextEditingController();
+    final emailController = TextEditingController();
     String role = 'executive';
     if (_teams.isEmpty) {
       await _loadTeams();
@@ -59,7 +61,8 @@ class _AgentsPageState extends State<AgentsPage> {
         .where(
           (t) =>
               t.id == CurrentUser.teamId ||
-              t.name.trim().toLowerCase() == CurrentUser.team.trim().toLowerCase(),
+              t.name.trim().toLowerCase() ==
+                  CurrentUser.team.trim().toLowerCase(),
         )
         .toList();
     final selectableTeams = CurrentUser.role == UserRole.owner
@@ -90,6 +93,15 @@ class _AgentsPageState extends State<AgentsPage> {
                     ),
                   ),
                   const SizedBox(height: 12),
+                  TextField(
+                    controller: emailController,
+                    decoration: const InputDecoration(
+                      labelText: 'Email',
+                      border: OutlineInputBorder(),
+                    ),
+                    keyboardType: TextInputType.emailAddress,
+                  ),
+                  const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     initialValue: role,
                     decoration: const InputDecoration(
@@ -98,9 +110,13 @@ class _AgentsPageState extends State<AgentsPage> {
                     ),
                     items: const [
                       DropdownMenuItem(
-                          value: 'manager', child: Text('Manager')),
+                        value: 'manager',
+                        child: Text('Manager'),
+                      ),
                       DropdownMenuItem(
-                          value: 'executive', child: Text('Executive')),
+                        value: 'executive',
+                        child: Text('Executive'),
+                      ),
                     ],
                     onChanged: (v) {
                       if (v != null) setLocal(() => role = v);
@@ -123,10 +139,19 @@ class _AgentsPageState extends State<AgentsPage> {
                         .toList(),
                     onChanged: CurrentUser.role == UserRole.owner
                         ? (v) {
-                            if (v != null) setLocal(() => selectedTeamId = v);
+                            setLocal(
+                              () => selectedTeamId = v ?? selectedTeamId,
+                            );
                           }
                         : null,
                   ),
+                  if (_inviteError != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      _inviteError!,
+                      style: const TextStyle(color: Colors.red),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -138,8 +163,13 @@ class _AgentsPageState extends State<AgentsPage> {
               ElevatedButton(
                 onPressed: () async {
                   final name = nameController.text.trim();
-                  if (name.isEmpty) return;
-                  final id = 'agent_${DateTime.now().millisecondsSinceEpoch}';
+                  final email = emailController.text.trim();
+                  if (name.isEmpty || email.isEmpty) {
+                    setLocal(
+                      () => _inviteError = 'Name and email are required.',
+                    );
+                    return;
+                  }
                   final selectedTeam = selectableTeams.firstWhere(
                     (t) => t.id == selectedTeamId,
                     orElse: () => Team(
@@ -147,19 +177,23 @@ class _AgentsPageState extends State<AgentsPage> {
                       name: CurrentUser.team,
                     ),
                   );
-                  final agent = Agent(
-                    id: id,
-                    name: name,
-                    role: role,
-                    teamId: selectedTeam.id,
-                    team: selectedTeam.name,
-                  );
-                  await AgentStore.addAgent(agent);
-                  await _loadTeams();
-                  await _loadAgents();
-                  if (context.mounted) Navigator.pop(context);
+                  setLocal(() => _inviteError = null);
+                  try {
+                    await AgentStore.inviteAgent(
+                      email: email,
+                      name: name,
+                      role: role,
+                      teamId: selectedTeam.id,
+                    );
+                    await _loadAgents();
+                    if (context.mounted) Navigator.pop(context);
+                  } catch (error) {
+                    setLocal(() {
+                      _inviteError = 'Invitation failed: $error';
+                    });
+                  }
                 },
-                child: const Text('Add'),
+                child: const Text('Invite'),
               ),
             ],
           );
@@ -173,7 +207,10 @@ class _AgentsPageState extends State<AgentsPage> {
     final isMobile = MediaQuery.of(context).size.width < 700;
 
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 24, vertical: 16),
+      padding: EdgeInsets.symmetric(
+        horizontal: isMobile ? 12 : 24,
+        vertical: 16,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -209,38 +246,38 @@ class _AgentsPageState extends State<AgentsPage> {
             child: _agents.isEmpty
                 ? const Center(child: Text('No agents yet'))
                 : isMobile
-                    ? ListView.separated(
-                        itemCount: _agents.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 8),
-                        itemBuilder: (_, index) {
-                          final a = _agents[index];
-                          return Card(
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              side: BorderSide(color: Colors.grey.shade200),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    a.name,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text('Role: ${a.role}'),
-                                  Text('Team: ${a.team}'),
-                                ],
+                ? ListView.separated(
+                    itemCount: _agents.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (_, index) {
+                      final a = _agents[index];
+                      return Card(
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: BorderSide(color: Colors.grey.shade200),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                a.name,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
-                            ),
-                          );
-                        },
-                      )
-                    : _agentsTable(),
+                              const SizedBox(height: 4),
+                              Text('Role: ${a.role}'),
+                              Text('Team: ${a.team}'),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  )
+                : _agentsTable(),
           ),
         ],
       ),
