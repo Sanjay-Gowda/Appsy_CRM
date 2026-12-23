@@ -23,6 +23,11 @@ Deno.serve(async (req) => {
       data: { full_name: body.full_name, company_id: profile.company_id, team_id: body.team_id, role: body.role },
     });
     if (error) return Response.json({ error: error.message }, { status: 400 });
+    const { error: pErr } = await caller.from("profiles").insert({ id: data.user.id, company_id: profile.company_id, team_id: body.team_id || null, full_name: body.full_name || body.email, role: body.role || "executive" });
+    if (pErr) {
+      await caller.auth.admin.deleteUser(data.user.id);
+      return Response.json({ error: pErr.message }, { status: 400 });
+    }
     return Response.json({ user: data.user });
   }
   if (body.action === "update" || body.action === "deactivate") {
